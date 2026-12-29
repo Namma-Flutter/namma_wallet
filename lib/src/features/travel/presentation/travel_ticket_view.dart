@@ -23,14 +23,13 @@ import 'package:namma_wallet/src/common/theme/styles.dart';
 import 'package:namma_wallet/src/common/widgets/rounded_back_button.dart';
 import 'package:namma_wallet/src/common/widgets/snackbar_widget.dart';
 import 'package:namma_wallet/src/common/widgets/ticket_reminder_config_dialog.dart';
+import 'package:namma_wallet/src/features/export/application/ticket_export_service.dart';
 import 'package:namma_wallet/src/features/home/domain/ticket_extensions.dart';
 import 'package:namma_wallet/src/features/travel/presentation/widgets/original_file_viewer_widget.dart';
 import 'package:namma_wallet/src/features/travel/presentation/widgets/travel_row_widget.dart';
 import 'package:namma_wallet/src/features/travel/presentation/widgets/travel_ticket_shape_line.dart';
-import 'package:path_provider/path_provider.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:screenshot/screenshot.dart';
-import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 class TravelTicketView extends StatefulWidget {
@@ -49,7 +48,7 @@ class TravelTicketView extends StatefulWidget {
 
 class _TravelTicketViewState extends State<TravelTicketView> {
   bool _isDeleting = false;
-  bool _isSharing = false;
+  bool _isExporting = false;
   final ScreenshotController _screenshotController = ScreenshotController();
   bool _reminderEnabled = false;
   bool _isLoadingReminder = true;
@@ -394,48 +393,50 @@ class _TravelTicketViewState extends State<TravelTicketView> {
     );
   }
 
-  Future<void> _shareTicket() async {
-    setState(() {
-      _isSharing = true;
-    });
+  Future<void> _exportTicket(TicketExportFormat format) async {
+    if (_isExporting) return;
+
+    final box = context.findRenderObject() as RenderBox?;
+    final origin = box == null
+        ? null
+        : box.localToGlobal(Offset.zero) & box.size;
+
+    setState(() => _isExporting = true);
 
     try {
-      final imageBytes = await _screenshotController.capture();
-      if (imageBytes == null) {
+      // Wait for the rebuild that hides the buttons before capturing.
+      await WidgetsBinding.instance.endOfFrame;
+
+      const pixelRatio = 3.0;
+      final pngBytes = await _screenshotController.capture(
+        pixelRatio: pixelRatio,
+      );
+      if (pngBytes == null) {
         if (mounted) {
-          showSnackbar(
-            context,
-            'Failed to generate ticket image',
-            isError: true,
-          );
+          showSnackbar(context, 'Failed to capture ticket', isError: true);
         }
         return;
       }
 
-      final directory = await getApplicationDocumentsDirectory();
-      final imagePath = await File(
-        '${directory.path}/ticket_${DateTime.now().millisecondsSinceEpoch}.png',
-      ).create();
-      await imagePath.writeAsBytes(imageBytes);
-
-      final shareText = widget.ticket.primaryText ?? 'My Ticket';
-      // Using Share.shareXFiles due to older share_plus usage
-      // ignore: deprecated_member_use
-      await Share.shareXFiles([XFile(imagePath.path)], text: shareText);
+      await const TicketExportService().export(
+        pngBytes: pngBytes,
+        format: format,
+        pixelRatio: pixelRatio,
+        text: widget.ticket.primaryText ?? 'My Ticket',
+        sharePositionOrigin: origin,
+      );
     } on Object catch (e, stackTrace) {
       getIt<ILogger>().error(
-        '[TravelTicketView] Failed to share ticket',
+        '[TravelTicketView] Failed to export ticket',
         e,
         stackTrace,
       );
       if (mounted) {
-        showSnackbar(context, 'Failed to share ticket: $e', isError: true);
+        showSnackbar(context, 'Failed to export ticket: $e', isError: true);
       }
     } finally {
       if (mounted) {
-        setState(() {
-          _isSharing = false;
-        });
+        setState(() => _isExporting = false);
       }
     }
   }
@@ -492,7 +493,7 @@ class _TravelTicketViewState extends State<TravelTicketView> {
             child: CircleAvatar(
               radius: 24,
               backgroundColor: Theme.of(context).colorScheme.primary,
-              child: _isSharing
+              child: _isExporting
                   ? const SizedBox(
                       width: 16,
                       height: 16,
@@ -501,14 +502,24 @@ class _TravelTicketViewState extends State<TravelTicketView> {
                         color: Colors.white,
                       ),
                     )
-                  : IconButton(
-                      onPressed: _isSharing ? null : _shareTicket,
+                  : PopupMenuButton<TicketExportFormat>(
+                      onSelected: _exportTicket,
                       icon: const Icon(
                         Icons.share_outlined,
                         size: 20,
                         color: Colors.white,
                       ),
-                      tooltip: 'Share ticket',
+                      tooltip: 'Export ticket',
+                      itemBuilder: (context) => const [
+                        PopupMenuItem(
+                          value: TicketExportFormat.image,
+                          child: Text('Export as image'),
+                        ),
+                        PopupMenuItem(
+                          value: TicketExportFormat.pdf,
+                          child: Text('Export as PDF'),
+                        ),
+                      ],
                     ),
             ),
           ),
@@ -560,406 +571,21 @@ class _TravelTicketViewState extends State<TravelTicketView> {
           const SizedBox(width: 16),
         ],
       ),
-      body: Screenshot(
-        controller: _screenshotController,
-        child: SingleChildScrollView(
-          child: Column(
-            children: [
-              Container(
-                margin: const EdgeInsets.only(top: 16, left: 16, right: 16),
-                padding: const EdgeInsets.all(24),
-                decoration: BoxDecoration(
-                  color: Theme.of(context).colorScheme.surface,
-                  borderRadius: const BorderRadius.only(
-                    topLeft: Radius.circular(16),
-                    topRight: Radius.circular(16),
-                  ),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.1),
-                      blurRadius: 8,
-                      spreadRadius: 1,
-                      offset: const Offset(0, 4),
-                    ),
-                  ],
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    //* Image (if exists)
-                    if (widget.ticket.imagePath != null) ...[
-                      Builder(
-                        builder: (context) {
-                          final file = File(widget.ticket.imagePath!);
-                          if (file.existsSync()) {
-                            return Column(
-                              children: [
-                                ClipRRect(
-                                  borderRadius: BorderRadius.circular(12),
-                                  child: Image.file(
-                                    file,
-                                    width: double.infinity,
-                                    height: 150,
-                                    fit: BoxFit.cover,
-                                    errorBuilder: (context, error, stackTrace) {
-                                      getIt<ILogger>().error(
-                                        '[TravelTicketView] Failed to load '
-                                        'ticket image from path: '
-                                        '${widget.ticket.imagePath}',
-                                        error,
-                                        stackTrace,
-                                      );
-                                      return const SizedBox.shrink();
-                                    },
-                                  ),
-                                ),
-                                const SizedBox(height: 16),
-                              ],
-                            );
-                          }
-                          return const SizedBox.shrink();
-                        },
-                      ),
-                    ],
-
-                    //* Icon & Service
-                    Row(
-                      children: [
-                        CircleAvatar(
-                          radius: 16,
-                          backgroundColor: Theme.of(
-                            context,
-                          ).colorScheme.primary.withValues(alpha: 0.1),
-                          child: Icon(
-                            _ticketIcon,
-                            size: 18,
-                            color: Theme.of(context).colorScheme.primary,
-                          ),
-                        ),
-                        const SizedBox(width: 16),
-                        //* Description (Secondary text)
-                        if (widget.ticket.secondaryText?.isNotEmpty ?? false)
-                          Expanded(
-                            child: Text(
-                              widget.ticket.secondaryText ?? '',
-                              style: Paragraph03(
-                                color: Theme.of(context).colorScheme.onSurface,
-                              ).regular,
-                              overflow: TextOverflow.ellipsis,
-                              maxLines: 2,
-                            ),
-                          ),
-                      ],
-                    ),
-
-                    const SizedBox(height: 16),
-
-                    //* Route Display (From → To with chips)
-                    ...() {
-                      final from = widget.ticket.fromLocation;
-                      final to = widget.ticket.toLocation;
-
-                      if (from != null && to != null) {
-                        return <Widget>[
-                          // Origin chip
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 16,
-                              vertical: 12,
-                            ),
-                            decoration: BoxDecoration(
-                              color: Theme.of(context).colorScheme.surface,
-                              borderRadius: BorderRadius.circular(12),
-                              border: Border.all(
-                                color: Theme.of(
-                                  context,
-                                ).colorScheme.onSurface.withValues(alpha: 0.1),
-                                width: 0.5,
-                              ),
-                              boxShadow: [
-                                BoxShadow(
-                                  color: Colors.black.withValues(alpha: 0.05),
-                                  blurRadius: 4,
-                                  offset: const Offset(0, 2),
-                                ),
-                              ],
-                            ),
-                            child: Row(
-                              children: [
-                                Icon(
-                                  Icons.trip_origin,
-                                  size: 20,
-                                  color: Theme.of(context).colorScheme.primary,
-                                ),
-                                const SizedBox(width: 12),
-                                Expanded(
-                                  child: Text(
-                                    from,
-                                    style: Paragraph02(
-                                      color: Theme.of(
-                                        context,
-                                      ).colorScheme.onSurface,
-                                    ).semiBold,
-                                    overflow: TextOverflow.ellipsis,
-                                    maxLines: 2,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-
-                          // Arrow
-                          Center(
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(vertical: 8),
-                              child: Icon(
-                                Icons.arrow_downward_rounded,
-                                size: 24,
-                                color: Theme.of(
-                                  context,
-                                ).colorScheme.primary.withValues(alpha: 0.6),
-                              ),
-                            ),
-                          ),
-
-                          // Destination chip
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 16,
-                              vertical: 12,
-                            ),
-                            decoration: BoxDecoration(
-                              color: Theme.of(context).colorScheme.surface,
-                              borderRadius: BorderRadius.circular(12),
-                              border: Border.all(
-                                color: Theme.of(
-                                  context,
-                                ).colorScheme.onSurface.withValues(alpha: 0.1),
-                                width: 0.5,
-                              ),
-                              boxShadow: [
-                                BoxShadow(
-                                  color: Colors.black.withValues(alpha: 0.05),
-                                  blurRadius: 4,
-                                  offset: const Offset(0, 2),
-                                ),
-                              ],
-                            ),
-                            child: Row(
-                              children: [
-                                Icon(
-                                  Icons.location_on,
-                                  size: 20,
-                                  color: Theme.of(context).colorScheme.primary,
-                                ),
-                                const SizedBox(width: 12),
-                                Expanded(
-                                  child: Text(
-                                    to,
-                                    style: Paragraph02(
-                                      color: Theme.of(
-                                        context,
-                                      ).colorScheme.onSurface,
-                                    ).semiBold,
-                                    overflow: TextOverflow.ellipsis,
-                                    maxLines: 2,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ];
-                      } else {
-                        // Fallback to primaryText
-                        final primaryText = widget.ticket.primaryText;
-                        if (primaryText == null || primaryText.isEmpty) {
-                          return <Widget>[];
-                        }
-
-                        return <Widget>[
-                          Text(
-                            widget.ticket.primaryText ?? '',
-                            style: Paragraph01(
-                              color: Theme.of(context).colorScheme.onSurface,
-                            ).semiBold,
-                            overflow: TextOverflow.ellipsis,
-                            maxLines: 3,
-                          ),
-                        ];
-                      }
-                    }(),
-
-                    const SizedBox(height: 12),
-
-                    //* Date - Time
-                    TravelRowWidget(
-                      title1: _isEvent ? 'Event Date' : 'Journey Date',
-                      title2: 'Time',
-                      value1: widget.ticket.startTime != null
-                          ? DateTimeConverter.instance.formatDate(
-                              widget.ticket.startTime!,
-                            )
-                          : 'Unknown',
-                      value2: widget.ticket.startTime != null
-                          ? DateTimeConverter.instance.formatTime(
-                              widget.ticket.startTime!,
-                            )
-                          : 'Unknown',
-                    ),
-
-                    const SizedBox(height: 16),
-
-                    if (widget.ticket.directionsUrl != null) ...[
-                      SizedBox(
-                        width: double.infinity,
-                        child: OutlinedButton.icon(
-                          onPressed: () async {
-                            try {
-                              final uri = Uri.parse(
-                                widget.ticket.directionsUrl!,
-                              );
-                              if (await canLaunchUrl(uri)) {
-                                await launchUrl(uri);
-                              } else {
-                                if (context.mounted) {
-                                  showSnackbar(
-                                    context,
-                                    'Could not open map URL',
-                                    isError: true,
-                                  );
-                                }
-                              }
-                            } on FormatException {
-                              if (context.mounted) {
-                                showSnackbar(
-                                  context,
-                                  'Invalid directional URL',
-                                  isError: true,
-                                );
-                              }
-                            }
-                          },
-                          icon: const Icon(Icons.map_outlined),
-                          label: const Text('Get Directions'),
-                          style: OutlinedButton.styleFrom(
-                            padding: const EdgeInsets.symmetric(vertical: 12),
-                            side: BorderSide(
-                              color: Theme.of(context).colorScheme.primary,
-                            ),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 16),
-                    ],
-
-                    ...() {
-                      final filteredExtras = getFilteredExtras(widget.ticket);
-                      if (filteredExtras.isEmpty) return <Widget>[];
-
-                      return <Widget>[
-                        const SizedBox(height: 12),
-                        // 2-column grid layout
-                        for (var i = 0; i < filteredExtras.length; i += 2)
-                          Padding(
-                            padding: const EdgeInsets.symmetric(vertical: 8),
-                            child: Row(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                // Left item
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        filteredExtras[i].title ?? '-',
-                                        style: Paragraph03(
-                                          color: Theme.of(context)
-                                              .colorScheme
-                                              .onSurface
-                                              .withValues(alpha: 0.7),
-                                        ).regular,
-                                      ),
-                                      const SizedBox(height: 4),
-                                      Text(
-                                        filteredExtras[i].value ?? '-',
-                                        overflow: TextOverflow.ellipsis,
-                                        maxLines: 2,
-                                        style: Paragraph03(
-                                          color: Theme.of(
-                                            context,
-                                          ).colorScheme.onSurface,
-                                        ).semiBold,
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                                // Right item (if exists)
-                                if (i + 1 < filteredExtras.length)
-                                  Expanded(
-                                    child: Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.end,
-                                      children: [
-                                        Text(
-                                          filteredExtras[i + 1].title ?? '-',
-                                          style: Paragraph03(
-                                            color: Theme.of(context)
-                                                .colorScheme
-                                                .onSurface
-                                                .withValues(alpha: 0.7),
-                                          ).regular,
-                                        ),
-                                        const SizedBox(height: 4),
-                                        Text(
-                                          filteredExtras[i + 1].value ?? '-',
-                                          overflow: TextOverflow.ellipsis,
-                                          maxLines: 2,
-                                          textAlign: TextAlign.end,
-                                          style: Paragraph03(
-                                            color: Theme.of(
-                                              context,
-                                            ).colorScheme.onSurface,
-                                          ).semiBold,
-                                        ),
-                                      ],
-                                    ),
-                                  )
-                                else
-                                  const Expanded(child: SizedBox()),
-                              ],
-                            ),
-                          ),
-                      ];
-                    }(),
-                  ],
-                ),
-              ),
-              CustomPaint(
-                size: Size(MediaQuery.of(context).size.width * 0.95, 40),
-                painter: TravelTicketShapeLine(
-                  backgroundColor: Theme.of(context).colorScheme.surface,
-                  dashedLineColor: Theme.of(
-                    context,
-                  ).colorScheme.onSurface.withValues(alpha: 0.3),
-                ),
-              ),
-              if (widget.ticket.hasPnrOrId || qrPayload(widget.ticket) != null)
+      body: SingleChildScrollView(
+        child: Screenshot(
+          controller: _screenshotController,
+          child: ColoredBox(
+            color: Theme.of(context).scaffoldBackgroundColor,
+            child: Column(
+              children: [
                 Container(
-                  margin: const EdgeInsets.only(
-                    bottom: 16,
-                    left: 16,
-                    right: 16,
-                  ),
+                  margin: const EdgeInsets.only(top: 16, left: 16, right: 16),
                   padding: const EdgeInsets.all(24),
                   decoration: BoxDecoration(
                     color: Theme.of(context).colorScheme.surface,
                     borderRadius: const BorderRadius.only(
-                      bottomLeft: Radius.circular(16),
-                      bottomRight: Radius.circular(16),
+                      topLeft: Radius.circular(16),
+                      topRight: Radius.circular(16),
                     ),
                     boxShadow: [
                       BoxShadow(
@@ -970,49 +596,458 @@ class _TravelTicketViewState extends State<TravelTicketView> {
                       ),
                     ],
                   ),
-                  child: Center(
-                    child: QrImageView(
-                      data:
-                          qrPayload(widget.ticket) ??
-                          widget.ticket.pnrOrId ??
-                          'xxx',
-                      size: 200,
-                      eyeStyle: QrEyeStyle(
-                        eyeShape: QrEyeShape.square,
-                        color: Theme.of(context).colorScheme.onSurface,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      //* Image (if exists)
+                      if (widget.ticket.imagePath != null) ...[
+                        Builder(
+                          builder: (context) {
+                            final file = File(widget.ticket.imagePath!);
+                            if (file.existsSync()) {
+                              return Column(
+                                children: [
+                                  ClipRRect(
+                                    borderRadius: BorderRadius.circular(12),
+                                    child: Image.file(
+                                      file,
+                                      width: double.infinity,
+                                      height: 150,
+                                      fit: BoxFit.cover,
+                                      errorBuilder: (context, error, stackTrace) {
+                                        getIt<ILogger>().error(
+                                          '[TravelTicketView] Failed to load '
+                                          'ticket image from path: '
+                                          '${widget.ticket.imagePath}',
+                                          error,
+                                          stackTrace,
+                                        );
+                                        return const SizedBox.shrink();
+                                      },
+                                    ),
+                                  ),
+                                  const SizedBox(height: 16),
+                                ],
+                              );
+                            }
+                            return const SizedBox.shrink();
+                          },
+                        ),
+                      ],
+
+                      //* Icon & Service
+                      Row(
+                        children: [
+                          CircleAvatar(
+                            radius: 16,
+                            backgroundColor: Theme.of(
+                              context,
+                            ).colorScheme.primary.withValues(alpha: 0.1),
+                            child: Icon(
+                              _ticketIcon,
+                              size: 18,
+                              color: Theme.of(context).colorScheme.primary,
+                            ),
+                          ),
+                          const SizedBox(width: 16),
+                          //* Description (Secondary text)
+                          if (widget.ticket.secondaryText?.isNotEmpty ?? false)
+                            Expanded(
+                              child: Text(
+                                widget.ticket.secondaryText ?? '',
+                                style: Paragraph03(
+                                  color: Theme.of(context)
+                                      .colorScheme
+                                      .onSurface,
+                                ).regular,
+                                overflow: TextOverflow.ellipsis,
+                                maxLines: 2,
+                              ),
+                            ),
+                        ],
                       ),
-                      dataModuleStyle: QrDataModuleStyle(
-                        dataModuleShape: QrDataModuleShape.square,
-                        color: Theme.of(context).colorScheme.onSurface,
+
+                      const SizedBox(height: 16),
+
+                      //* Route Display (From → To with chips)
+                      ...() {
+                        final from = widget.ticket.fromLocation;
+                        final to = widget.ticket.toLocation;
+
+                        if (from != null && to != null) {
+                          return <Widget>[
+                            // Origin chip
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 16,
+                                vertical: 12,
+                              ),
+                              decoration: BoxDecoration(
+                                color: Theme.of(context).colorScheme.surface,
+                                borderRadius: BorderRadius.circular(12),
+                                border: Border.all(
+                                  color:
+                                      Theme.of(
+                                            context,
+                                          ).colorScheme.onSurface
+                                          .withValues(alpha: 0.1),
+                                  width: 0.5,
+                                ),
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: Colors.black.withValues(alpha: 0.05),
+                                    blurRadius: 4,
+                                    offset: const Offset(0, 2),
+                                  ),
+                                ],
+                              ),
+                              child: Row(
+                                children: [
+                                  Icon(
+                                    Icons.trip_origin,
+                                    size: 20,
+                                    color: Theme.of(context)
+                                        .colorScheme
+                                        .primary,
+                                  ),
+                                  const SizedBox(width: 12),
+                                  Expanded(
+                                    child: Text(
+                                      from,
+                                      style: Paragraph02(
+                                        color: Theme.of(
+                                          context,
+                                        ).colorScheme.onSurface,
+                                      ).semiBold,
+                                      overflow: TextOverflow.ellipsis,
+                                      maxLines: 2,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+
+                            // Arrow
+                            Center(
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 8,
+                                ),
+                                child: Icon(
+                                  Icons.arrow_downward_rounded,
+                                  size: 24,
+                                  color: Theme.of(
+                                    context,
+                                  ).colorScheme.primary.withValues(alpha: 0.6),
+                                ),
+                              ),
+                            ),
+
+                            // Destination chip
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 16,
+                                vertical: 12,
+                              ),
+                              decoration: BoxDecoration(
+                                color: Theme.of(context).colorScheme.surface,
+                                borderRadius: BorderRadius.circular(12),
+                                border: Border.all(
+                                  color:
+                                      Theme.of(
+                                            context,
+                                          ).colorScheme.onSurface
+                                          .withValues(alpha: 0.1),
+                                  width: 0.5,
+                                ),
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: Colors.black.withValues(alpha: 0.05),
+                                    blurRadius: 4,
+                                    offset: const Offset(0, 2),
+                                  ),
+                                ],
+                              ),
+                              child: Row(
+                                children: [
+                                  Icon(
+                                    Icons.location_on,
+                                    size: 20,
+                                    color: Theme.of(context)
+                                        .colorScheme
+                                        .primary,
+                                  ),
+                                  const SizedBox(width: 12),
+                                  Expanded(
+                                    child: Text(
+                                      to,
+                                      style: Paragraph02(
+                                        color: Theme.of(
+                                          context,
+                                        ).colorScheme.onSurface,
+                                      ).semiBold,
+                                      overflow: TextOverflow.ellipsis,
+                                      maxLines: 2,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ];
+                        } else {
+                          // Fallback to primaryText
+                          final primaryText = widget.ticket.primaryText;
+                          if (primaryText == null || primaryText.isEmpty) {
+                            return <Widget>[];
+                          }
+
+                          return <Widget>[
+                            Text(
+                              widget.ticket.primaryText ?? '',
+                              style: Paragraph01(
+                                color: Theme.of(context).colorScheme.onSurface,
+                              ).semiBold,
+                              overflow: TextOverflow.ellipsis,
+                              maxLines: 3,
+                            ),
+                          ];
+                        }
+                      }(),
+
+                      const SizedBox(height: 12),
+
+                      //* Date - Time
+                      TravelRowWidget(
+                        title1: _isEvent ? 'Event Date' : 'Journey Date',
+                        title2: 'Time',
+                        value1: widget.ticket.startTime != null
+                            ? DateTimeConverter.instance.formatDate(
+                                widget.ticket.startTime!,
+                              )
+                            : 'Unknown',
+                        value2: widget.ticket.startTime != null
+                            ? DateTimeConverter.instance.formatTime(
+                                widget.ticket.startTime!,
+                              )
+                            : 'Unknown',
                       ),
-                    ),
+
+                      const SizedBox(height: 16),
+
+                      if (widget.ticket.directionsUrl != null &&
+                          !_isExporting) ...[
+                        SizedBox(
+                          width: double.infinity,
+                          child: OutlinedButton.icon(
+                            onPressed: () async {
+                              try {
+                                final uri = Uri.parse(
+                                  widget.ticket.directionsUrl!,
+                                );
+                                if (await canLaunchUrl(uri)) {
+                                  await launchUrl(uri);
+                                } else {
+                                  if (context.mounted) {
+                                    showSnackbar(
+                                      context,
+                                      'Could not open map URL',
+                                      isError: true,
+                                    );
+                                  }
+                                }
+                              } on FormatException {
+                                if (context.mounted) {
+                                  showSnackbar(
+                                    context,
+                                    'Invalid directional URL',
+                                    isError: true,
+                                  );
+                                }
+                              }
+                            },
+                            icon: const Icon(Icons.map_outlined),
+                            label: const Text('Get Directions'),
+                            style: OutlinedButton.styleFrom(
+                              padding: const EdgeInsets.symmetric(vertical: 12),
+                              side: BorderSide(
+                                color: Theme.of(context).colorScheme.primary,
+                              ),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 16),
+                      ],
+
+                      ...() {
+                        final filteredExtras = getFilteredExtras(widget.ticket);
+                        if (filteredExtras.isEmpty) return <Widget>[];
+
+                        return <Widget>[
+                          const SizedBox(height: 12),
+                          // 2-column grid layout
+                          for (var i = 0; i < filteredExtras.length; i += 2)
+                            Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 8),
+                              child: Row(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  // Left item
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          filteredExtras[i].title ?? '-',
+                                          style: Paragraph03(
+                                            color: Theme.of(context)
+                                                .colorScheme
+                                                .onSurface
+                                                .withValues(alpha: 0.7),
+                                          ).regular,
+                                        ),
+                                        const SizedBox(height: 4),
+                                        Text(
+                                          filteredExtras[i].value ?? '-',
+                                          overflow: TextOverflow.ellipsis,
+                                          maxLines: 2,
+                                          style: Paragraph03(
+                                            color: Theme.of(
+                                              context,
+                                            ).colorScheme.onSurface,
+                                          ).semiBold,
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                  // Right item (if exists)
+                                  if (i + 1 < filteredExtras.length)
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.end,
+                                        children: [
+                                          Text(
+                                            filteredExtras[i + 1].title ?? '-',
+                                            style: Paragraph03(
+                                              color: Theme.of(context)
+                                                  .colorScheme
+                                                  .onSurface
+                                                  .withValues(alpha: 0.7),
+                                            ).regular,
+                                          ),
+                                          const SizedBox(height: 4),
+                                          Text(
+                                            filteredExtras[i + 1].value ?? '-',
+                                            overflow: TextOverflow.ellipsis,
+                                            maxLines: 2,
+                                            textAlign: TextAlign.end,
+                                            style: Paragraph03(
+                                              color: Theme.of(
+                                                context,
+                                              ).colorScheme.onSurface,
+                                            ).semiBold,
+                                          ),
+                                        ],
+                                      ),
+                                    )
+                                  else
+                                    const Expanded(child: SizedBox()),
+                                ],
+                              ),
+                            ),
+                        ];
+                      }(),
+                    ],
                   ),
                 ),
-              if (_conductorPhoneNumber != null) ...[
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  child: SizedBox(
-                    width: double.infinity,
-                    child: FilledButton.icon(
-                      onPressed: () async {
-                        await _callConductor(_conductorPhoneNumber!);
-                      },
-                      icon: const Icon(Icons.call),
-                      label: const Text('Call Conductor'),
-                      style: FilledButton.styleFrom(
-                        foregroundColor: Colors.white,
-                        padding: const EdgeInsets.symmetric(vertical: 14),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
+                CustomPaint(
+                  size: Size(MediaQuery.of(context).size.width * 0.95, 40),
+                  painter: TravelTicketShapeLine(
+                    backgroundColor: Theme.of(context).colorScheme.surface,
+                    dashedLineColor: Theme.of(
+                      context,
+                    ).colorScheme.onSurface.withValues(alpha: 0.3),
+                  ),
+                ),
+                if (widget.ticket.hasPnrOrId ||
+                    qrPayload(widget.ticket) != null)
+                  Container(
+                    margin: const EdgeInsets.only(
+                      bottom: 16,
+                      left: 16,
+                      right: 16,
+                    ),
+                    padding: const EdgeInsets.all(24),
+                    decoration: BoxDecoration(
+                      color: Theme.of(context).colorScheme.surface,
+                      borderRadius: const BorderRadius.only(
+                        bottomLeft: Radius.circular(16),
+                        bottomRight: Radius.circular(16),
+                      ),
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.black.withValues(alpha: 0.1),
+                          blurRadius: 8,
+                          spreadRadius: 1,
+                          offset: const Offset(0, 4),
+                        ),
+                      ],
+                    ),
+                    child: Center(
+                      child: QrImageView(
+                        data:
+                            qrPayload(widget.ticket) ??
+                            widget.ticket.pnrOrId ??
+                            'xxx',
+                        size: 200,
+                        backgroundColor: _isExporting
+                            ? Colors.white
+                            : Colors.transparent,
+                        eyeStyle: QrEyeStyle(
+                          eyeShape: QrEyeShape.square,
+                          color: _isExporting
+                              ? Colors.black
+                              : Theme.of(context).colorScheme.onSurface,
+                        ),
+                        dataModuleStyle: QrDataModuleStyle(
+                          dataModuleShape: QrDataModuleShape.square,
+                          color: _isExporting
+                              ? Colors.black
+                              : Theme.of(context).colorScheme.onSurface,
                         ),
                       ),
                     ),
                   ),
-                ),
+                if (_conductorPhoneNumber != null && !_isExporting) ...[
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    child: SizedBox(
+                      width: double.infinity,
+                      child: FilledButton.icon(
+                        onPressed: () async {
+                          await _callConductor(_conductorPhoneNumber!);
+                        },
+                        icon: const Icon(Icons.call),
+                        label: const Text('Call Conductor'),
+                        style: FilledButton.styleFrom(
+                          foregroundColor: Colors.white,
+                          padding: const EdgeInsets.symmetric(vertical: 14),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                ],
                 const SizedBox(height: 16),
               ],
-              const SizedBox(height: 16),
-            ],
+            ),
           ),
         ),
       ),
