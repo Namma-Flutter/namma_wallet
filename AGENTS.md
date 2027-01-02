@@ -47,7 +47,7 @@ make release-ipa
 
 ### Development Setup
 
-- Flutter SDK: 3.38.6 (managed via FVM, Dart SDK 3.10.7)
+- Flutter SDK: 3.50.4 (managed via FVM, Dart SDK 3.14.4)
 - Xcode: 16.4.0
 - Minimum requirements: Android Studio / Xcode, FVM
 
