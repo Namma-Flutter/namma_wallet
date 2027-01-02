@@ -7,6 +7,9 @@ import 'package:namma_wallet/src/common/database/user_dao.dart';
 import 'package:namma_wallet/src/common/database/user_dao_interface.dart';
 import 'package:namma_wallet/src/common/database/wallet_database.dart';
 import 'package:namma_wallet/src/common/database/wallet_database_interface.dart';
+import 'package:namma_wallet/src/common/services/app_update/app_update_service_interface.dart';
+import 'package:namma_wallet/src/common/services/app_update/shorebird_update_service.dart';
+import 'package:namma_wallet/src/common/services/app_update/web_app_update_service.dart';
 import 'package:namma_wallet/src/common/services/archive/archive_service.dart';
 import 'package:namma_wallet/src/common/services/archive/archive_service_interface.dart';
 import 'package:namma_wallet/src/common/services/booking_reminder/booking_reminder_preferences_service.dart';
@@ -62,6 +65,7 @@ import 'package:namma_wallet/src/features/travel/application/pkpass_parser.dart'
 import 'package:namma_wallet/src/features/travel/application/pkpass_parser_interface.dart';
 import 'package:namma_wallet/src/features/travel/application/travel_parser_interface.dart';
 import 'package:namma_wallet/src/features/travel/application/travel_parser_service.dart';
+import 'package:shorebird_code_push/shorebird_code_push.dart';
 
 final GetIt getIt = GetIt.instance;
 
@@ -100,6 +104,14 @@ void setupLocator() {
       () => kIsWeb
           ? WebWidgetService(logger: getIt<ILogger>())
           : HomeWidgetService(logger: getIt<ILogger>()),
+    )
+    ..registerLazySingleton<IAppUpdateService>(
+      () => kIsWeb
+          ? WebAppUpdateService()
+          : ShorebirdUpdateService(
+              updater: ShorebirdUpdater(),
+              logger: getIt<ILogger>(),
+            ),
     )
     ..registerLazySingleton<IReminderPreferencesService>(
       () => ReminderPreferencesService(logger: getIt<ILogger>()),
