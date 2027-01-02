@@ -1,0 +1,236 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Shorebird in Namma Wallet: final plan</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<h1>Shorebird in Namma Wallet: final plan</h1>
+<p class="meta">2 January 2027. Branch: <code>feature/shorebird-code-push</code>. Nothing is built yet.</p>
+
+<p>Shorebird lets us send Dart code and asset fixes to installed apps without a new store build. A silent Firebase push tells phones that a fix is ready, so they can download it before the user opens the app.</p>
+<p><strong>We build releases and patches on our own computers. The CI/CD files don't change in this work.</strong> The maintainer can automate it later.</p>
+
+<h3>Documents</h3>
+<ul>
+<li>This page: the plan</li>
+<li><a href="tracker.md">Tracker</a>: every step, who does it, and the test cases</li>
+<li><a href="ci-cd.html">CI/CD plan</a>: on hold, for the maintainer to use later</li>
+</ul>
+
+<h2>What the result looks like</h2>
+<p>These are examples of the finished work. The ticket, the typing mistake and the patch number are made up, and the exact wording may change a little.</p>
+
+<h3>On the user's phone</h3>
+<p>Example: version 0.0.9 has a typing mistake, "Upcomming tickets". We fix it with a patch.</p>
+<div class="phones">
+<figure><div class="phone"><strong>Namma Wallet</strong><p>Upcomming tickets</p><div class="ticket">Chennai to Madurai<br>Bus, seat 12</div></div><figcaption><strong>1. Before.</strong> The app has the mistake.</figcaption></figure>
+<figure><div class="phone"><strong>Namma Wallet</strong><p>Upcomming tickets</p><div class="ticket">Chennai to Madurai<br>Bus, seat 12</div><div class="toast">Update ready. Close and reopen the app to apply it.</div></div><figcaption><strong>2. Patch downloaded.</strong> The message shows on the open app for 6 seconds.</figcaption></figure>
+<figure><div class="phone"><strong>Namma Wallet</strong><p>Upcoming tickets</p><div class="ticket">Chennai to Madurai<br>Bus, seat 12</div></div><figcaption><strong>3. After a full restart.</strong> The mistake is gone. The tickets are still there.</figcaption></figure>
+</div>
+<ul>
+<li><strong>If the patch downloads while the app is closed,</strong> the user never sees step 2. The next open shows step 3.</li>
+<li>There is no store update, no notification and no download screen.</li>
+<li>The app version still shows 0.0.9. Only the patch number in Shorebird changes.</li>
+</ul>
+
+<h3>On our computer: a release</h3>
+<pre><code>Platform
+  1. Android
+  2. iOS
+Enter a number (q to cancel): 1
+
+Build for
+  1. Test   0.0.9+900, APK
+  2. Store  0.0.9+16, AAB
+Enter a number (q to cancel): 2
+
+Review your selection
+  Platform   Android
+  Version    0.0.9+16
+  File       AAB
+Continue? [y/N] y</code></pre>
+<p>When it finishes, we have these files:</p>
+<div class="scroll"><table>
+<tr><th>Build</th><th>File</th><th>Where it goes</th></tr>
+<tr><td>Android test</td><td><code>build/app/outputs/flutter-apk/app-release.apk</code></td><td>The spare phone only</td></tr>
+<tr><td>Android store</td><td><code>build/app/outputs/bundle/release/app-release.aab</code></td><td>Play Console</td></tr>
+<tr><td>iOS store</td><td>An <code>.ipa</code> file in <code>build/ios/ipa/</code></td><td>TestFlight, then the App Store</td></tr>
+</table></div>
+<p>The release also shows in the Shorebird Console as <code>0.0.9+16</code>.</p>
+
+<h3>On our computer: a patch and its push</h3>
+<p>A patch gives us no file to upload. It goes straight to Shorebird and shows in the console under its release:</p>
+<div class="scroll"><table>
+<tr><th>Release</th><th>Patch</th><th>Track</th><th>Who gets it</th></tr>
+<tr><td><code>0.0.9+16</code></td><td>1</td><td><code>staging</code></td><td>Only us, for testing</td></tr>
+<tr><td><code>0.0.9+16</code></td><td>1</td><td><code>stable</code>, 10%</td><td>About 1 in 10 phones</td></tr>
+<tr><td><code>0.0.9+16</code></td><td>1</td><td><code>stable</code>, 100%</td><td>Everyone on 0.0.9</td></tr>
+</table></div>
+<p>Then we send the silent push:</p>
+<pre><code>Message: silent, no title and no text
+Topic:   shorebird_patch_android
+This reaches EVERY Android install. Type "android" to send: android
+Sent.</code></pre>
+
+<h2>Decisions</h2>
+<div class="scroll"><table>
+<tr><th>Decision</th><th>Answer</th><th>Status</th></tr>
+<tr><td>Where releases are built</td><td>On our own computers</td><td>Decided</td></tr>
+<tr><td>CI/CD</td><td>No changes now</td><td>Decided</td></tr>
+<tr><td>Background download</td><td>Firebase silent push, plus a check when the app opens</td><td>Decided</td></tr>
+<tr><td>Account owner</td><td>The common Namma Flutter account, for Shorebird and Firebase</td><td>Decided</td></tr>
+<tr><td>Firebase files</td><td>Kept out of Git. Each release computer has its own copy.</td><td>Decided</td></tr>
+<tr><td>New version</td><td><code>0.0.9+16</code></td><td>Confirmed</td></tr>
+<tr><td>Flutter 3.50.4</td><td>Needed for asset patches. It affects every contributor and the version CI uses.</td><td>Confirmed</td></tr>
+<tr><td>Privacy policy change</td><td>Needed for Firebase and Shorebird. See below.</td><td>Confirmed</td></tr>
+<tr><td>Who builds the store files</td><td>The maintainer's Mac, for both Android and iOS</td><td>Confirmed</td></tr>
+</table></div>
+
+<h3>Why one Mac for the store files?</h3>
+<ul>
+<li>iOS builds need a Mac.</li>
+<li>The Play Store accepts only builds signed with our upload key. This way the key stays with the maintainer.</li>
+<li>Patches should be built with the same tools as their release. One computer makes that simple.</li>
+</ul>
+
+<h2>Who does what</h2>
+<div class="scroll"><table>
+<tr><th>Person</th><th>Work</th></tr>
+<tr><td>Developer</td><td>Writes the Android, iOS and Dart code, the tests and the release scripts on this branch</td></tr>
+<tr><td>Aathi</td><td>Creates the Shorebird and Firebase projects. Tests everything on Android. Shares access with the maintainer.</td></tr>
+<tr><td>Maintainer</td><td>Sets up Apple push. Tests iOS on the Mac. Builds and uploads the store files.</td></tr>
+</table></div>
+
+<h2>What we reuse from the reference projects</h2>
+<div class="scroll"><table>
+<tr><th>Reference feature</th><th>Here</th></tr>
+<tr><td>Update service: check, download, one download at a time</td><td>Same</td></tr>
+<tr><td>"Update ready" message, once per patch</td><td>Same, with our own snackbar and Provider/GetIt instead of Bloc</td></tr>
+<tr><td>Android: silent push downloads, then ends the background process if the app is closed</td><td>Same</td></tr>
+<tr><td>iOS: silent push downloads in the background</td><td>Same</td></tr>
+<tr><td>Asset patches with Flutter 3.50.4</td><td>Same</td></tr>
+<tr><td><code>make shorebird-release</code>, <code>shorebird-patch</code>, <code>shorebird-preview</code>, <code>shorebird-push</code></td><td>Same menus, in one script for both platforms. It must also run on Windows.</td></tr>
+<tr><td>Flavors and a staging app</td><td>Not needed. We have one app, so tests use a separate test version.</td></tr>
+<tr><td>Firestore, Remote Config, sign-in, message inbox</td><td>Not needed</td></tr>
+</table></div>
+<p class="warn">Never copy Firebase files, keys, app IDs or names from the reference projects. They belong to other apps, and this repo is public.</p>
+
+<h2>What changes in this repo</h2>
+<div class="scroll"><table>
+<tr><th>Area</th><th>Change</th></tr>
+<tr><td><code>pubspec.yaml</code>, <code>.fvmrc</code></td><td>Flutter 3.50.4, <code>shorebird_code_push</code>, <code>firebase_core</code>, <code>firebase_messaging</code></td></tr>
+<tr><td><code>android/</code></td><td>Gradle 9.5.0, Android Gradle Plugin 9.3.1, Kotlin 2.4.20. Firebase is used only if its file is present.</td></tr>
+<tr><td><code>ios/</code></td><td>Push entitlement, background mode, and a build step that copies the Firebase file only if it is present</td></tr>
+<tr><td><code>lib/src/common/services/app_update/</code></td><td>New service with an interface, a mobile version and a web version that does nothing</td></tr>
+<tr><td><code>main.dart</code>, <code>app.dart</code>, <code>locator.dart</code></td><td>Start the service, handle the push, show the message</td></tr>
+<tr><td><code>shorebird.yaml</code></td><td>New. Holds the app ID, which is not a secret. Automatic updates are off, because our code runs the checks.</td></tr>
+<tr><td><code>scripts/</code>, <code>Makefile</code></td><td>Release, patch, preview and push commands</td></tr>
+<tr><td><code>.gitignore</code></td><td>Add the iOS Firebase file. The Android one is already there.</td></tr>
+<tr><td><code>.github/workflows/</code>, Fastlane</td><td><strong>No change</strong></td></tr>
+</table></div>
+
+<h3>Firebase files</h3>
+<div class="scroll"><table>
+<tr><th>Platform</th><th>Put the file here</th></tr>
+<tr><td>Android</td><td><code>android/app/google-services.json</code></td></tr>
+<tr><td>iOS</td><td><code>ios/Runner/GoogleService-Info.plist</code></td></tr>
+</table></div>
+<ul>
+<li><strong>Without the file, the app must still build and run.</strong> Only the silent push is off. This keeps other contributors and today's CI working.</li>
+<li><strong>The release script stops if the file is missing</strong> or belongs to another app, so we can't ship a release without push by mistake.</li>
+<li>If CI builds releases later, these files go into GitHub secrets.</li>
+</ul>
+
+<h2>How a fix reaches a phone</h2>
+<ol class="flow">
+<li>We publish a patch to the <code>staging</code> track and test it. Users can't see it.</li>
+<li>We move the same patch to <code>stable</code>, first for 10% of phones, then for everyone.</li>
+<li>At 100%, we send one silent push. It shows no notification.</li>
+<li>The push wakes the app in the background, and the app downloads the patch.</li>
+<li>The patch runs the next time the app starts fresh.</li>
+</ol>
+<p>If a phone misses the push, it finds the patch the next time the app opens and runs it on the start after that.</p>
+
+<div class="scroll"><table>
+<tr><th>App state when the push arrives</th><th>Android</th><th>iOS</th></tr>
+<tr><td>Open on screen</td><td>Downloads, then shows "Update ready"</td><td>Same</td></tr>
+<tr><td>In the background</td><td>Downloads. The patch runs after the next full start.</td><td>Same, but iOS may delay or drop the push</td></tr>
+<tr><td>Closed by the system</td><td>Downloads, then ends the background process. The next open runs the patch.</td><td>May download</td></tr>
+<tr><td>Swiped away</td><td>Usually works. Some phone brands block it.</td><td>No push until the user opens the app again</td></tr>
+<tr><td>Force stopped in settings</td><td>No push until the user opens the app again</td><td>Not applicable</td></tr>
+</table></div>
+
+<h2>Local commands</h2>
+<p>These don't exist yet. Phase 4 adds them. Each one shows what it will do and asks before it starts.</p>
+<div class="scroll"><table>
+<tr><th>Mac</th><th>Windows</th><th>What it does</th></tr>
+<tr><td><code>make shorebird-release</code></td><td><code>python scripts/shorebird_workflow.py release</code></td><td>Asks for the platform, and test or store. Builds an APK for tests, or the AAB or IPA for the store.</td></tr>
+<tr><td><code>make shorebird-patch</code></td><td><code>python scripts/shorebird_workflow.py patch</code></td><td>Asks for the release and track. <code>staging</code> is the default.</td></tr>
+<tr><td><code>make shorebird-preview</code></td><td><code>python scripts/shorebird_workflow.py preview</code></td><td>Opens a release on a connected phone with the chosen track</td></tr>
+<tr><td><code>make shorebird-push</code></td><td><code>python scripts/shorebird_patch_push.py</code></td><td>Sends the silent push. It has a check-only mode.</td></tr>
+</table></div>
+<p>To promote, raise or roll back a patch, we use the Shorebird Console or its command line, as the tracker shows.</p>
+
+<h2>Test releases</h2>
+<ul>
+<li>Tests use version <strong><code>0.0.9+900</code></strong>. Store users never have it, so test patches can't reach them.</li>
+<li><strong>Never upload <code>0.0.9+900</code> to a store.</strong> Google Play would then refuse every lower build number, such as 16.</li>
+<li>Aathi can sign Android tests with a throwaway key made on that computer. The real key is not needed.</li>
+<li>The test app replaces the store app. Uninstall the store app first, which <strong>deletes its tickets on that phone</strong>. Use a spare phone.</li>
+<li>Delete the test release from Shorebird when testing is done.</li>
+</ul>
+
+<h2>Store release order</h2>
+<div class="warn">
+<p>The current pipeline still builds with plain Flutter. If we merge into <code>release</code> before the upload, it can send a 0.0.9 build that can never be patched.</p>
+</div>
+<ol class="flow">
+<li>Merge the branch into <code>main</code> after review.</li>
+<li>On the Mac, build the Android and iOS store releases from that commit.</li>
+<li>Upload those exact files to Play internal testing and TestFlight.</li>
+<li>Check that both stores show <code>0.0.9 (16)</code>, and test the update from 0.0.8.</li>
+<li>Only now merge into <code>release</code>. The pipeline finds the version in the stores and skips its own build.</li>
+<li>Promote both apps to production with <code>make android-production</code> and <code>make ios-production</code>, or in the store consoles.</li>
+</ol>
+<p>The pipeline won't create the GitHub release this time, so create the tag <code>v0.0.9+16</code> and the release by hand. Hotfix patches start from that tag.</p>
+
+<h2>Privacy</h2>
+<p>Our <a href="../privacy_policy_android.md">privacy policy</a> says that the app uses no cloud servers or external APIs. Firebase and Shorebird make that untrue.</p>
+<div class="scroll"><table>
+<tr><th>Service</th><th>What it receives</th></tr>
+<tr><td>Shorebird</td><td>A random install ID, and a short error when a patch fails</td></tr>
+<tr><td>Firebase Cloud Messaging</td><td>A push token for this install of the app, and its topic</td></tr>
+</table></div>
+<p>Tickets, SMS text and personal details are not sent to either one. Before the release, update the policy, Data safety in Play Console, and App Privacy in App Store Connect.</p>
+
+<h2>What to share with the maintainer</h2>
+<div class="scroll"><table>
+<tr><th>Item</th><th>How</th></tr>
+<tr><td>This branch and these documents</td><td>GitHub</td></tr>
+<tr><td>Shorebird access</td><td>Sign in with the common account. On the free plan, only the owner can release.</td></tr>
+<tr><td>Firebase access</td><td>Add the maintainer as a project member. They can download both files and upload the Apple push key.</td></tr>
+<tr><td>Key for sending pushes</td><td>Create one for each person who sends pushes. It may only send messages.</td></tr>
+</table></div>
+<p>Use a password manager for passwords. Never send keys by chat or email, and never put them in this repo.</p>
+
+<h2>Limits</h2>
+<ul>
+<li>A patch can't change Kotlin, Swift, permissions, the launcher icon, the splash screen or the Flutter version, and can't add a font. Those need a store release.</li>
+<li>The free Shorebird plan includes 5,000 patch installs a month. One patch on one phone is one install.</li>
+<li>A patch belongs to one release. Users on 0.0.8 can't get patches.</li>
+</ul>
+
+<h2>Sources</h2>
+<ul>
+<li><a href="https://docs.shorebird.dev/code-push/assets/">Shorebird: asset support</a></li>
+<li><a href="https://docs.shorebird.dev/code-push/guides/patch-with-push-notifications/">Shorebird: patch with push notifications</a></li>
+<li><a href="https://docs.shorebird.dev/code-push/guides/staging-patches/">Shorebird: staging patches</a></li>
+<li><a href="https://docs.shorebird.dev/system/store-privacy-declarations/">Shorebird: store privacy declarations</a></li>
+<li><a href="https://docs.shorebird.dev/account/orgs/">Shorebird: organizations</a></li>
+<li><a href="https://firebase.google.com/docs/cloud-messaging/flutter/receive-messages">Firebase: receive messages in Flutter</a></li>
+</ul>
+</body>
+</html>

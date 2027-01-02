@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Shorebird CI/CD plan</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<p><a href="index.html">Back to the overview</a></p>
+<h1>Shorebird CI/CD plan (on hold)</h1>
+<p class="meta">Updated 2 January 2027.</p>
+<div class="warn"><p><strong>Not part of the current work.</strong> Version 0.0.9 is built on our own computers, and no workflow changes now. This page is a proposal the maintainer can use or change later.</p></div>
+
+<p>We keep the release pipeline we have and change the command that builds the app. Then we add two workflows that a person starts by hand: one builds a patch, the other sends it to users.</p>
+
+<div class="scroll"><table>
+<tr><th>Workflow</th><th>Started by</th><th>What it does</th></tr>
+<tr><td><code>release.yml</code> (exists)</td><td>Merge into <code>release</code>, or by hand</td><td>Builds with Shorebird, uploads to the stores</td></tr>
+<tr><td><code>shorebird-patch.yml</code> (new)</td><td>By hand</td><td>Tests the fix, builds the patch, puts it on <code>staging</code></td></tr>
+<tr><td><code>shorebird-publish.yml</code> (new)</td><td>By hand, with approval</td><td>Promotes, raises the percentage, sends the push, or rolls back</td></tr>
+</table></div>
+
+<h2>Store release</h2>
+<h3>Today</h3>
+<p>A merge into <code>release</code> runs the tests, builds with plain Flutter, and uploads to Play internal testing and TestFlight. A manual run with <code>stage: release</code> promotes the build to production. Builds made with plain Flutter can't receive patches.</p>
+
+<h3>After the change</h3>
+<div class="scroll"><table>
+<tr><th>File</th><th>Now</th><th>New</th></tr>
+<tr><td>Android <code>Fastfile</code></td><td><code>flutter build appbundle</code></td><td><code>shorebird release android</code>. This also creates the APK for the GitHub release, so the separate APK build goes away.</td></tr>
+<tr><td>iOS <code>Fastfile</code></td><td><code>flutter build ipa --no-codesign</code></td><td><code>shorebird release ios --no-codesign</code>. The signing step after it stays. Build numbers must not be changed by Xcode.</td></tr>
+<tr><td><code>release.yml</code></td><td><code>macos-latest</code></td><td>A fixed macOS and Xcode version. Every iOS patch must use the same ones as its release.</td></tr>
+<tr><td><code>release.yml</code></td><td>Runs when a PR into <code>release</code> is closed</td><td>Runs on a push to <code>release</code>, so GitHub can limit the secrets to that branch</td></tr>
+<tr><td><code>release.yml</code></td><td>Secrets for the whole repo</td><td>Secrets in protected environments</td></tr>
+</table></div>
+<p>The store upload and version check stay as they are. The Android promotion needs a fix.</p>
+<div class="warn"><p><strong>Problem in the current pipeline:</strong> it promotes Android to production only if the same run also built Android. In the 0.0.8 production run, the build was skipped because that version was already in Google Play, so the Android promotion was skipped too. The run still showed as successful. iOS was promoted.</p></div>
+
+<p>A hotfix branch starts from the release tag, and GitHub runs the workflow file from that branch. So the patch workflows only work for releases made after they are added. Until then, build patches locally.</p>
+
+<h2>Patch</h2>
+<ol class="flow">
+<li><strong>Fix it in <code>main</code> first</strong>, with a normal PR, review and CI.</li>
+<li><strong>Create a hotfix branch from the release tag</strong>, such as <code>hotfix/0.0.9-date-parser</code> from <code>v0.0.9+16</code>. Copy only the fix into it. <code>main</code> may already have unreleased features or native changes that must not reach users.</li>
+<li><strong>Run "Shorebird Patch"</strong> from that branch. Enter the release version and platform. CI runs the tests and publishes to <code>staging</code>.</li>
+<li><strong>Test on real phones</strong> with <code>shorebird preview --track staging</code>.</li>
+<li><strong>Run "Shorebird Publish"</strong> to promote it to 10% of <code>stable</code>. An approver must accept.</li>
+<li><strong>Check the results</strong> in the Shorebird Console, then raise it to 50% and 100%.</li>
+<li><strong>Send the push</strong> once, at 100%.</li>
+</ol>
+<p>The Android and iOS jobs build from the same commit, so their patches share one number.</p>
+
+<h3>Commands the workflows run</h3>
+<pre><code># Build the patch. Always name the release and the track.
+shorebird patch android --release-version=0.0.9+16 --track=staging
+
+# Promote it to 10% of users, then raise it
+shorebird patches promote --release-version 0.0.9+16 --patch-number 1 --rollout 10
+shorebird patches rollout --release-version 0.0.9+16 --patch-number 1 --percentage 100
+
+# Undo it
+shorebird patches rollback --release-version 0.0.9+16 --patch-number 1</code></pre>
+<p class="warn">In CI, <code>shorebird patch</code> without <code>--track</code> publishes to every user. The workflow must always pass <code>--track=staging</code>.</p>
+
+<h2>Tracks</h2>
+<div class="scroll"><table>
+<tr><th>Track</th><th>Who gets it</th><th>Use</th></tr>
+<tr><td><code>staging</code></td><td>Testers who open the app with <code>shorebird preview</code></td><td>Every patch starts here</td></tr>
+<tr><td><code>stable</code></td><td>Store users, by percentage</td><td>Approved patches only</td></tr>
+</table></div>
+<p>We don't need a <code>beta</code> track yet. It would need a tester switch inside the app.</p>
+<ul>
+<li>A patch belongs to one release. Users on an older version need their own patch or a store update.</li>
+<li>Phones get the highest patch number on their track, so promote patches in order.</li>
+<li>Promoting moves the tested patch. It is not built again.</li>
+</ul>
+
+<h2>Silent push (FCM)</h2>
+<p>The app subscribes to a topic for its platform. CI sends one message to each topic. It has no title or text, so users see nothing.</p>
+<div class="scroll"><table>
+<tr><th></th><th>Android</th><th>iOS</th></tr>
+<tr><td>Topic</td><td><code>shorebird_patch_android</code></td><td><code>shorebird_patch_ios</code></td></tr>
+<tr><td>Data</td><td><code>type: shorebird_patch</code></td><td>Same</td></tr>
+<tr><td>Delivery</td><td>Normal priority</td><td>Background push, <code>content-available: 1</code>, priority 5</td></tr>
+</table></div>
+<ul>
+<li>Send one push per patch, after it reaches 100%. Phones outside a 10% rollout would find nothing.</li>
+<li>Use high priority only for a serious bug. Google can lower the priority of apps that send too many hidden pushes.</li>
+<li>The workflow first asks Firebase to check the message without sending it.</li>
+<li>The push carries no patch. Shorebird delivers the patch and the app checks its signature.</li>
+</ul>
+
+<h2>Rollback</h2>
+<ol>
+<li>Run "Shorebird Publish" with <code>rollback</code>, the release version and the patch number.</li>
+<li>Send a push so phones check sooner. Each phone goes back after its next fresh start.</li>
+<li>Write down what happened, then fix it with a new patch.</li>
+</ol>
+<p>A rollback does not undo data the patch saved. A patch must not change the database structure.</p>
+
+<h2 id="access">Access and secrets</h2>
+<p>This repo is public, and anyone with write access can use repo-level secrets in a workflow. So we put release secrets in <strong>GitHub environments</strong>, which can limit the branch and ask for approval. Each key gets only the access it needs.</p>
+
+<div class="scroll"><table>
+<tr><th>Environment</th><th>Allowed branches</th><th>Approval</th><th>Used for</th></tr>
+<tr><td><code>beta</code></td><td><code>release</code>, <code>hotfix/*</code></td><td>None</td><td>Internal store builds and <code>staging</code> patches</td></tr>
+<tr><td><code>production</code></td><td><code>release</code>, <code>hotfix/*</code></td><td>One of the named approvers, and not the person who started it</td><td>Store promotion, <code>stable</code> patches, pushes and rollbacks</td></tr>
+</table></div>
+
+<div class="scroll"><table>
+<tr><th>Access</th><th>Stored as</th><th>Limit</th></tr>
+<tr><td>Shorebird</td><td><code>SHOREBIRD_TOKEN</code></td><td>Service account with the Developer role. It can release, patch and roll back, but can't manage members or billing. Expires after 90 days.</td></tr>
+<tr><td>Firebase push</td><td>No stored key</td><td>GitHub signs in with a short-lived token (Workload Identity Federation). Only this repo's <code>production</code> environment can use it, and only to send pushes.</td></tr>
+<tr><td>Apple push key</td><td>In Firebase only</td><td>Never in GitHub</td></tr>
+<tr><td>Android signing, Play and App Store keys</td><td>The secrets we already use</td><td>Move them from the repo to the environments</td></tr>
+</table></div>
+<div class="warn">
+<p><strong>Know this limit:</strong> the Shorebird key in <code>beta</code> can also publish to <code>stable</code>, because Shorebird has no staging-only role. Anyone who can push a <code>hotfix/*</code> branch could change the workflow to do that. To prevent it, add a GitHub rule so that only maintainers can create <code>hotfix/*</code> branches.</p>
+</div>
+
+<h3>What can be public</h3>
+<div class="scroll"><table>
+<tr><th>Safe to commit</th><th>Never commit</th></tr>
+<tr><td><code>shorebird.yaml</code></td><td><code>SHOREBIRD_TOKEN</code></td></tr>
+<tr><td>Workflow files and topic names</td><td>Google service account keys, Apple <code>.p8</code> keys</td></tr>
+<tr><td></td><td>Keystores, passwords, push tokens</td></tr>
+</table></div>
+<p>We also keep <code>google-services.json</code> and <code>GoogleService-Info.plist</code> out of Git. To build releases, CI needs both as secrets in the <code>beta</code> environment.</p>
+
+<h2>Open source rules</h2>
+<ul>
+<li>PRs from forks never get release secrets. They run format, analyze, tests and a debug build, as today.</li>
+<li>Don't use <code>pull_request_target</code> to build or run code from a PR.</li>
+<li>Pin every action to a full commit SHA, as this repo already does. This includes the Shorebird and Google actions.</li>
+<li>Give each job only the permissions it needs.</li>
+<li>Use patches for fixes and small improvements. New features go through a store release.</li>
+<li>List every patch in <code>CHANGELOG.md</code>, because users can't see it in the store.</li>
+<li>Only code that is already reviewed in <code>main</code> can become a patch.</li>
+</ul>
+
+<h2>Setup order</h2>
+<div class="scroll"><table>
+<tr><th>Step</th><th>Who</th></tr>
+<tr><td>1. Create the two environments, their branch limits and the approvers</td><td>Maintainer</td></tr>
+<tr><td>2. Create the Shorebird service account and add its key to both environments</td><td>Common account and maintainer</td></tr>
+<tr><td>3. Connect GitHub to Google Cloud without a key</td><td>Common account</td></tr>
+<tr><td>4. Change both Fastfiles and <code>release.yml</code></td><td>Maintainer</td></tr>
+<tr><td>5. Add the patch and publish workflows, which use the existing push script</td><td>Maintainer</td></tr>
+<tr><td>6. Run the tests below with an internal build</td><td>Maintainer and testers</td></tr>
+<tr><td>7. Move the old secrets and delete the repo-level copies, once the new setup works</td><td>Maintainer</td></tr>
+</table></div>
+<p>For step 6, add the test branch to the <code>beta</code> environment and remove it afterwards.</p>
+
+<h2>CI/CD test cases</h2>
+<div class="scroll"><table>
+<tr><th>ID</th><th>Case</th><th>Expected</th><th>Result</th></tr>
+<tr><td>C1</td><td>PR from a fork</td><td>Checks pass without any secret</td><td></td></tr>
+<tr><td>C2</td><td>Internal Android and iOS build</td><td>The store and the Shorebird Console show the same version</td><td></td></tr>
+<tr><td>C3</td><td>Patch the TestFlight and Play internal builds</td><td>Both install the patch. This proves the signing steps don't break patching.</td><td></td></tr>
+<tr><td>C4</td><td>Patch workflow with failing tests</td><td>Stops. No patch is created.</td><td></td></tr>
+<tr><td>C5</td><td>Patch workflow succeeds</td><td>Patch is on <code>staging</code>. Store users don't get it.</td><td></td></tr>
+<tr><td>C6</td><td>Publish without approval</td><td>Waits. Nothing is sent.</td><td></td></tr>
+<tr><td>C7</td><td>Publish from another branch</td><td>GitHub refuses it</td><td></td></tr>
+<tr><td>C8</td><td>Promote to 10%, then 100%</td><td>The console shows each percentage</td><td></td></tr>
+<tr><td>C9</td><td>Send the push</td><td>Test phones download the patch and show no notification</td><td></td></tr>
+<tr><td>C10</td><td>Roll back</td><td>Test phones return to the old version after a fresh start</td><td></td></tr>
+<tr><td>C11</td><td>Run a release again after the store upload failed</td><td>We know the recovery steps and write them down</td><td></td></tr>
+</table></div>
+
+<h2>Not planned now</h2>
+<ul>
+<li>Patches that publish automatically. A person starts every patch.</li>
+<li>Signing in to Shorebird without a stored key. It needs the Business plan.</li>
+</ul>
+
+<h2>Sources</h2>
+<ul>
+<li><a href="https://docs.shorebird.dev/code-push/ci/github/">Shorebird: GitHub Actions</a></li>
+<li><a href="https://docs.shorebird.dev/code-push/ci/fastlane/">Shorebird: Fastlane</a></li>
+<li><a href="https://docs.shorebird.dev/code-push/tracks/">Shorebird: tracks</a></li>
+<li><a href="https://docs.shorebird.dev/code-push/guides/percentage-based-rollouts/">Shorebird: percentage rollouts</a></li>
+<li><a href="https://docs.shorebird.dev/account/service-accounts/">Shorebird: service accounts</a></li>
+<li><a href="https://docs.github.com/en/actions/reference/security/secure-use">GitHub: secure use of Actions</a></li>
+<li><a href="https://docs.github.com/en/actions/reference/workflows-and-actions/deployments-and-environments">GitHub: environments</a></li>
+<li><a href="https://github.com/google-github-actions/auth">Google: sign in from GitHub Actions</a></li>
+<li><a href="https://firebase.google.com/docs/projects/api-keys">Firebase: API keys</a></li>
+</ul>
+</body>
+</html>
