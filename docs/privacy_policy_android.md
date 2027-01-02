@@ -1,6 +1,6 @@
 # **Privacy Policy – Namma Wallet**
 
-**Last Updated: [22-11-2025]**
+**Last Updated: [02-01-2027]**
 
 Namma Wallet (“we”, “our”, “the app”) is an open-source Flutter application built by the Flutter Chennai Community. The app helps users automatically create tickets or events by processing SMS and notifications **entirely on your device**.
 We care about your privacy and are committed to transparency in how the app works and what data it handles.
@@ -28,17 +28,17 @@ We care about your privacy and are committed to transparency in how the app work
 
 ### **1.4 Internet Access**
 
-* Ticket extraction and parsing work **fully offline** and require no network access. The app contacts the internet only for explicit user-initiated actions (user-initiated TNSTC PNR lookups send the supplied PNR to TNSTC, loading the contributors list, and fetching remote .pkpass files). It does **not** send SMS or notification data anywhere.
-* The app does **not** send personal data over the internet.
+* Ticket extraction and parsing work **fully offline** and require no network access. The app contacts the internet for actions you start (TNSTC PNR lookups send the supplied PNR to TNSTC, loading the contributors list, and fetching remote .pkpass files) and to check for app updates (see section 6). It does **not** send SMS or notification data anywhere.
+* Apart from the PNR you enter for a lookup, the app does **not** send your ticket, SMS or notification data over the internet.
 
 ---
 
-## **2. No Data Leaves Your Device**
+## **2. Your Tickets and Messages Stay on Your Device**
 
 * All SMS, notification, and generated ticket/event data remains on your device.
 * All text processing happens on your device.
-* The app does **not** use cloud servers, external APIs, analytics, tracking, or remote processing.
-* We do not collect, store, or transmit any personal information.
+* The app does **not** use analytics, advertising or tracking, and does not process your tickets on a server.
+* The app uses two outside services only to deliver app updates. Section 6 lists what they receive.
 
 ---
 
@@ -60,7 +60,7 @@ Anyone can review, verify, or contribute to the code, ensuring full transparency
 | **Read SMS**                | To extract details and create tickets/events        | No                   |
 | **Notification Access**     | To process relevant notifications                   | No                   |
 | **Camera**                  | For scanning-based features (if used)               | No                   |
-| **Internet**                | For PNR lookups, contributors, and remote .pkpass fetches | Only supplied PNR sent to TNSTC; no SMS or notification data sent |
+| **Internet**                | For PNR lookups, contributors, remote .pkpass fetches, and app updates | Supplied PNR sent to TNSTC; update services receive the data in section 6; no SMS or notification data sent |
 | **Storage (if applicable)** | To store generated tickets                                | No                   |
 
 ---
@@ -74,8 +74,17 @@ Anyone can review, verify, or contribute to the code, ensuring full transparency
 
 ## **6. Third-Party Services**
 
-* The app does **not** use any third-party analytics, tracking SDKs, or cloud services.
-* No third-party receives your data.
+* The app does **not** use third-party analytics, advertising or tracking SDKs.
+* The app uses two services to deliver fixes without a store update:
+
+| Service | Why | What it receives |
+| --- | --- | --- |
+| **Shorebird** | Downloads app fixes | A random install ID, the app version, the device platform, and a short error if a fix fails |
+| **Firebase Cloud Messaging (Google)** | Tells the app silently that a fix is ready | A push token for this install of the app, and basic app and device information |
+
+* Like any internet service, both also see your IP address when the app connects.
+* Neither service receives your tickets, SMS, notifications or images.
+* Uninstalling the app or clearing its data removes the install ID and push token from your device.
 
 ---
 

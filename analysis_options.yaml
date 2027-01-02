@@ -14,3 +14,6 @@ analyzer:
     - web/**
   errors:
     public_member_api_docs: ignore
+    # Flutter 3.50 deprecates material.dart in favour of package:material_ui.
+    # Remove this line after moving to that package.
+    deprecated_member_use: ignore

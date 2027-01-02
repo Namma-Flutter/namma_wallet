@@ -95,7 +95,7 @@ Passes that include a `webServiceURL` (e.g. Luma event passes) are automatically
 
 ### Prerequisites
 
-* **Flutter SDK** - 3.44.9 (managed via FVM)
+* **Flutter SDK** - 3.50.4 (managed via FVM)
 * **Android Studio** / **Xcode** - For mobile app development
 * **Xcode** - 16.4.0 (for iOS development)
 * **FVM** - Flutter Version Management (recommended)
@@ -139,8 +139,8 @@ cd namma_wallet
 # Install FVM (if not already installed)
 dart pub global activate fvm
 
-# Use Flutter 3.44.9 via FVM
-fvm use 3.44.9
+# Use Flutter 3.50.4 via FVM
+fvm use 3.50.4
 
 # Get dependencies
 fvm flutter pub get
@@ -216,6 +216,28 @@ export FLUTTER=flutter
 export DART=dart
 make release-apk
 ```
+
+### Updating the App Without the Store (Shorebird)
+
+A small Dart or asset fix can go to installed apps as a Shorebird **patch**. A **release** is the store build that can receive patches, so build it with Shorebird, not with `make release-*`.
+
+```bash
+make shorebird-release                  # Build an APK, AAB or IPA that can get patches
+make shorebird-patch                    # Send a fix. Choose `staging` first and test it
+make shorebird-preview                  # Open a release on a connected phone
+make shorebird-push PLATFORM=android    # Tell phones to download the patch (or ios)
+```
+
+Add `DRY_RUN=1` to the release, patch or push command to check it without publishing. On Windows without `make`, run `python scripts/shorebird_workflow.py release`, `patch` or `preview`, and `python scripts/shorebird_patch_push.py android`.
+
+Before you start:
+
+* Install the [Shorebird CLI](https://docs.shorebird.dev/getting-started/) and run `shorebird login`.
+* Put the Firebase files in `android/app/google-services.json` and `ios/Runner/GoogleService-Info.plist`. Git ignores both. You only need them for Shorebird releases: without them the app builds normally, but gets no patch pushes.
+* To send pushes, save a service account key that may only send Firebase messages as `~/.config/namma-wallet/fcm-push.json`.
+* Never upload build number `900` to a store. It is for tests.
+
+The steps and test cases are in [docs/shorebird-integration](docs/shorebird-integration/tracker.md).
 
 ### Fastlane Integration
 

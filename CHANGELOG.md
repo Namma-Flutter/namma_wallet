@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.9+16] - Unreleased
+
+### Added
+
+- Small fixes can reach the app without a store update (Shorebird). The app shows a message when a fix is ready
+- Silent push on Android and iOS, so phones download a fix in the background (Firebase Cloud Messaging)
+- `make shorebird-release`, `shorebird-patch`, `shorebird-preview` and `shorebird-push`
+
+### Changed
+
+- Updated the privacy policy: it now lists Shorebird and Firebase Cloud Messaging
+
+### Chores
+
+- Updated Flutter SDK to 3.50.4, Android Gradle Plugin to 9.3.1, Kotlin to 2.4.20 and Gradle to 9.5.0
+
 ## [0.0.8+15] - 2026-10-06
 
 ### Added

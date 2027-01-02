@@ -6,6 +6,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:namma_wallet/src/common/di/locator.dart';
 import 'package:namma_wallet/src/common/routing/app_router.dart';
+import 'package:namma_wallet/src/common/services/app_update/app_update_handler.dart';
+import 'package:namma_wallet/src/common/services/app_update/app_update_service_interface.dart';
+import 'package:namma_wallet/src/common/services/app_update/background_process.dart';
+import 'package:namma_wallet/src/common/services/app_update/patch_push_service_interface.dart';
 import 'package:namma_wallet/src/common/services/booking_reminder/booking_reminder_service.dart';
 import 'package:namma_wallet/src/common/services/logger/logger_interface.dart';
 import 'package:namma_wallet/src/common/services/push_notification/notification_service_interface.dart';
@@ -40,6 +44,12 @@ class _NammaWalletAppState extends State<NammaWalletApp> {
     router: router,
     scaffoldMessengerKey: _scaffoldMessengerKey,
   );
+  late final AppUpdateHandler _appUpdateHandler = AppUpdateHandler(
+    updateService: getIt<IAppUpdateService>(),
+    pushService: getIt<IPatchPushService>(),
+    scaffoldMessengerKey: _scaffoldMessengerKey,
+  );
+  AppLifecycleListener? _detachListener;
 
   static const MethodChannel _deepLinkChannel = MethodChannel(
     'com.nammaflutter.nammawallet/deeplink',
@@ -49,6 +59,13 @@ class _NammaWalletAppState extends State<NammaWalletApp> {
   void initState() {
     super.initState();
     _logger.info('App initialized');
+
+    _appUpdateHandler.start();
+    if (!kIsWeb) {
+      _detachListener = AppLifecycleListener(
+        onDetach: BackgroundProcess.markUiStopped,
+      );
+    }
 
     // Set up deep link handler
     _deepLinkChannel.setMethodCallHandler(_handleDeepLink);
@@ -174,6 +191,8 @@ class _NammaWalletAppState extends State<NammaWalletApp> {
   @override
   void dispose() {
     _logger.info('App disposing');
+    _appUpdateHandler.dispose();
+    _detachListener?.dispose();
     unawaited(_disposeSharingService());
     super.dispose();
   }

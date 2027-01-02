@@ -11,6 +11,8 @@ import 'package:namma_wallet/src/app.dart';
 import 'package:namma_wallet/src/common/database/wallet_database_interface.dart';
 import 'package:namma_wallet/src/common/di/locator.dart';
 import 'package:namma_wallet/src/common/platform_utils/platform_utils.dart';
+import 'package:namma_wallet/src/common/services/app_update/background_process.dart';
+import 'package:namma_wallet/src/common/services/app_update/patch_push_service_interface.dart';
 import 'package:namma_wallet/src/common/services/archive/archive_service_interface.dart';
 import 'package:namma_wallet/src/common/services/haptic/haptic_service_interface.dart';
 import 'package:namma_wallet/src/common/services/logger/logger_interface.dart';
@@ -21,6 +23,8 @@ import 'package:pdfrx/pdfrx.dart';
 import 'package:provider/provider.dart';
 
 Future<void> main() async {
+  if (!kIsWeb) BackgroundProcess.markUiRunning();
+
   final widgetsBinding = WidgetsFlutterBinding.ensureInitialized();
   FlutterNativeSplash.preserve(widgetsBinding: widgetsBinding);
 
@@ -186,6 +190,9 @@ Future<void> main() async {
       child: const NammaWalletApp(),
     ),
   );
+
+  // After runApp, so a slow network never delays the first screen.
+  unawaited(getIt<IPatchPushService>().initialize());
 
   // Run archive maintenance to ensure up-to-date data on startup.
   // We do this after runApp to avoid delaying the first frame.
