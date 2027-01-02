@@ -8,8 +8,11 @@ import 'package:namma_wallet/src/common/database/user_dao_interface.dart';
 import 'package:namma_wallet/src/common/database/wallet_database.dart';
 import 'package:namma_wallet/src/common/database/wallet_database_interface.dart';
 import 'package:namma_wallet/src/common/services/app_update/app_update_service_interface.dart';
+import 'package:namma_wallet/src/common/services/app_update/patch_push_service.dart';
+import 'package:namma_wallet/src/common/services/app_update/patch_push_service_interface.dart';
 import 'package:namma_wallet/src/common/services/app_update/shorebird_update_service.dart';
 import 'package:namma_wallet/src/common/services/app_update/web_app_update_service.dart';
+import 'package:namma_wallet/src/common/services/app_update/web_patch_push_service.dart';
 import 'package:namma_wallet/src/common/services/archive/archive_service.dart';
 import 'package:namma_wallet/src/common/services/archive/archive_service_interface.dart';
 import 'package:namma_wallet/src/common/services/booking_reminder/booking_reminder_preferences_service.dart';
@@ -112,6 +115,11 @@ void setupLocator() {
               updater: ShorebirdUpdater(),
               logger: getIt<ILogger>(),
             ),
+    )
+    ..registerLazySingleton<IPatchPushService>(
+      () => kIsWeb
+          ? WebPatchPushService()
+          : PatchPushService(logger: getIt<ILogger>()),
     )
     ..registerLazySingleton<IReminderPreferencesService>(
       () => ReminderPreferencesService(logger: getIt<ILogger>()),

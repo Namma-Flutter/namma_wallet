@@ -378,6 +378,7 @@
 				688D7EBC2F247F3D00B90D2D /* Swift Lint */,
 				97C146EB1CF9000F007C117D /* Frameworks */,
 				97C146EC1CF9000F007C117D /* Resources */,
+				5B1F0A7E2FA10001006C0DE5 /* Copy Firebase File */,
 				9705A1C41CF9048500538489 /* Embed Frameworks */,
 				3B06AD1E1E4923F5004D2608 /* Thin Binary */,
 				BAB33EA463978C8F952254E1 /* [CP] Copy Pods Resources */,
@@ -540,6 +541,21 @@
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
 			shellScript = "# Type a script or drag a script file from your workspace to insert its path.\nif command -v swiftlint >/dev/null 2>&1\nthen\n    cd \"${SRCROOT}\"\n    swiftlint --config .swiftlint.yml\nelse\n    echo \"warning: `swiftlint` command not found - See https://github.com/realm/SwiftLint#installation for installation instructions.\"\nfi\n";
+		};
+		5B1F0A7E2FA10001006C0DE5 /* Copy Firebase File */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputPaths = (
+			);
+			name = "Copy Firebase File";
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "# Git ignores this file. Without it the app still builds, but gets no patch pushes.\nPLIST=\"${PROJECT_DIR}/Runner/GoogleService-Info.plist\"\nif [ -f \"${PLIST}\" ]; then\n    cp \"${PLIST}\" \"${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}/\"\nelse\n    echo \"warning: GoogleService-Info.plist is missing, so patch pushes are off.\"\nfi\n";
 		};
 		93AACA07691119C5F093A92E /* [CP] Check Pods Manifest.lock */ = {
 			isa = PBXShellScriptBuildPhase;

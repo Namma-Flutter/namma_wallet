@@ -68,6 +68,7 @@ android/fastlane/.env.local
 .env.*.local
 ios/fastlane/report.xml
 android/app/google-services.json
+ios/Runner/GoogleService-Info.plist
 ios/fastlane/*.p8
 android/fastlane/*.json
 ios/Runner.app.dSYM.zip
