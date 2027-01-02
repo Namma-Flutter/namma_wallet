@@ -131,7 +131,7 @@ final router = GoRouter(
           ),
           onDetect:
               onDetect ??
-              (BarcodeCapture capture) {
+              (capture) {
                 // Default handler if none provided
               },
         );

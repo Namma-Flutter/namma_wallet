@@ -3,11 +3,7 @@ import 'package:namma_wallet/src/common/services/logger/logger_interface.dart';
 import 'package:shorebird_code_push/shorebird_code_push.dart';
 
 class ShorebirdUpdateService implements IAppUpdateService {
-  ShorebirdUpdateService({
-    required ShorebirdUpdater updater,
-    required ILogger logger,
-  }) : _updater = updater,
-       _logger = logger;
+  ShorebirdUpdateService({required this._updater, required this._logger});
 
   final ShorebirdUpdater _updater;
   final ILogger _logger;
