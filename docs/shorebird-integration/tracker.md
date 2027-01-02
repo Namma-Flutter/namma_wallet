@@ -10,10 +10,10 @@ Tick a step with `[x]` and update the status table.
 | Phase | Who | Needs | Status |
 | --- | --- | --- | --- |
 | 0. Accounts and answers | Aathi, maintainer | | In progress |
-| 1. Flutter and Android upgrade | Developer, then Aathi | Flutter 3.50.4 (confirmed) | Not started |
-| 2. Update service | Developer | Phase 1 | Not started |
-| 3. Firebase silent push | Developer, then Aathi | Phase 2 | Not started |
-| 4. Shorebird setup and commands | Aathi, Developer | Shorebird account | Not started |
+| 1. Flutter and Android upgrade | Developer, then Aathi | Flutter 3.50.4 (confirmed) | Built. Aathi tests |
+| 2. Update service | Developer | Phase 1 | Built. Aathi reviews |
+| 3. Firebase silent push | Developer, then Aathi | Phase 2 | Built. Aathi tests |
+| 4. Shorebird setup and commands | Aathi, Developer | Shorebird account | Done |
 | 5. Android test | Aathi | Phases 3 and 4, Firebase project, phone | Not started |
 | 6. iOS test | Maintainer | Phase 5, Mac, iPhone, Apple push key | Not started |
 | 7. Store release | Maintainer, Aathi | Phases 5 and 6 | Not started |
@@ -49,17 +49,15 @@ CI/CD is on hold. It is not part of these phases.
 
 **Decisions:** all confirmed on 2 January 2027. The other steps can continue during phases 1 to 3.
 
-
-
 ## Phase 1: Flutter and Android upgrade
 
 **Developer**
 
-- [ ] 1.1 Set Flutter 3.50.4 and Dart 3.14.4 in `pubspec.yaml`, and Flutter in `.fvmrc`.
-- [ ] 1.2 Move to Gradle 9.5.0, Android Gradle Plugin 9.3.1 and Kotlin 2.4.20, as in the reference Android project.
-- [ ] 1.3 Fix what breaks. Don't upgrade unrelated packages.
+- [x] 1.1 Set Flutter 3.50.4 and Dart 3.14.4 in `pubspec.yaml`, and Flutter in `.fvmrc`.
+- [x] 1.2 Move to Gradle 9.5.0, Android Gradle Plugin 9.3.1 and Kotlin 2.4.20, as in the reference Android project.
+- [x] 1.3 Fix what breaks. Don't upgrade unrelated packages.
 - [ ] 1.4 Format, code generation, `analyze` and all tests pass.
-- [ ] 1.5 A debug APK and the web app build.
+- [x] 1.5 A debug APK and the web app build.
 
 **Aathi**
 
@@ -72,11 +70,11 @@ CI/CD is on hold. It is not part of these phases.
 
 **Developer**
 
-- [ ] 2.1 Add `shorebird_code_push`.
-- [ ] 2.2 Add the service, its interface and the web version, and register them.
-- [ ] 2.3 Check for a patch on start and on return to the app.
-- [ ] 2.4 Show "Update ready. Close and reopen the app to apply it." once per patch.
-- [ ] 2.5 Tests U1 to U7 pass, and the web app builds.
+- [x] 2.1 Add `shorebird_code_push`.
+- [x] 2.2 Add the service, its interface and the web version, and register them.
+- [x] 2.3 Check for a patch on start and on return to the app.
+- [x] 2.4 Show "Update ready. Close and reopen the app to apply it." once per patch.
+- [x] 2.5 Tests U1 to U7 pass, and the web app builds.
 
 **Aathi**
 
@@ -86,13 +84,13 @@ CI/CD is on hold. It is not part of these phases.
 
 **Developer**
 
-- [ ] 3.1 Add `firebase_core` and `firebase_messaging`.
-- [ ] 3.2 Android: use the Firebase file only if it is there.
-- [ ] 3.3 iOS: add the push entitlement, the "Remote notifications" background mode, and the step that copies the Firebase file if it is there. Add the file to `.gitignore`.
-- [ ] 3.4 Start Firebase on Android and iOS only, and subscribe to `shorebird_patch_android` or `shorebird_patch_ios`.
-- [ ] 3.5 Handle the push with the app open and in the background.
-- [ ] 3.6 Android: end the background process after a download, only if the app is not open.
-- [ ] 3.7 Update the privacy policy.
+- [x] 3.1 Add `firebase_core` and `firebase_messaging`.
+- [x] 3.2 Android: use the Firebase file only if it is there.
+- [x] 3.3 iOS: add the push entitlement, the "Remote notifications" background mode, and the step that copies the Firebase file if it is there. Add the file to `.gitignore`.
+- [x] 3.4 Start Firebase on Android and iOS only, and subscribe to `shorebird_patch_android` or `shorebird_patch_ios`.
+- [x] 3.5 Handle the push with the app open and in the background.
+- [x] 3.6 Android: end the background process after a download, only if the app is not open.
+- [x] 3.7 Update the privacy policy.
 - [ ] 3.8 Tests U8 to U11 pass. Android and web build without the Firebase files.
 
 **Aathi**
@@ -104,15 +102,15 @@ CI/CD is on hold. It is not part of these phases.
 **Aathi**
 
 - [x] 4.1 Install the Shorebird CLI, then run `shorebird login` with the common account and `shorebird doctor`.
-- [ ] 4.2 Run `shorebird init` in this repo.
+- [x] 4.2 Run `shorebird init` in this repo.
 
 **Developer**
 
-- [ ] 4.3 Set `auto_update: false` and `flutter_version: 3.50.4` in `shorebird.yaml`.
-- [ ] 4.4 Add `scripts/shorebird_workflow.py` with release, patch and preview. It works on Windows and Mac, and stops if the Firebase file is missing or wrong.
-- [ ] 4.5 Add `scripts/shorebird_patch_push.py` with a check-only mode.
-- [ ] 4.6 Add the `make` commands, and a short guide in `README.md`.
-- [ ] 4.7 The scripts refuse wrong input and publish nothing when cancelled.
+- [x] 4.3 Set `auto_update: false` and `flutter_version: 3.50.4` in `shorebird.yaml`.
+- [x] 4.4 Add `scripts/shorebird_workflow.py` with release, patch and preview. It works on Windows and Mac, and stops if the Firebase file is missing or wrong.
+- [x] 4.5 Add `scripts/shorebird_patch_push.py` with a check-only mode.
+- [x] 4.6 Add the `make` commands, and a short guide in `README.md`.
+- [x] 4.7 The scripts refuse wrong input and publish nothing when cancelled.
 
 ## Phase 5: Android test
 
@@ -142,8 +140,8 @@ CI/CD is on hold. It is not part of these phases.
 
 ## Phase 7: Store release
 
-- [ ] 7.1 Developer: remove the test changes. Set `0.0.9+16`, and update `CHANGELOG.md` and the release notes.
-- [ ] 7.2 Aathi: open the PR into `main`. All checks pass and the maintainer merges it.
+- [ ] 7.1 Developer: remove the test changes. Check the version, `0.0.9+16`, and set the release date in `CHANGELOG.md`.
+- [ ] 7.2 Maintainer: merge the PR into `main` when all checks pass.
 - [ ] 7.3 Maintainer: update Data safety in Play Console and App Privacy in App Store Connect.
 - [ ] 7.4 Maintainer: put both Firebase files and the Android upload key on the Mac.
 - [ ] 7.5 Maintainer: build the Android and iOS store releases. Note the Xcode and CocoaPods versions.
@@ -228,3 +226,6 @@ shorebird patches rollback --release-version 0.0.9+16 --patch-number 1
 
 | Date | Phase | What happened | Fix |
 | --- | --- | --- | --- |
+| 2 Jan 2027 | 1 | Two tests in `district_layout_parser_test.dart` fail on every branch since 1 January. They expect the year 2026, but the parser adds the current year | Needs its own PR |
+| 2 Jan 2027 | 1 | `android-lint.yml` uses Gradle 8.14.3. The new Android Gradle Plugin needs 9.5.0, so that check fails | The maintainer changes the workflow |
+| 2 Jan 2027 | 1 | Flutter 3.50 deprecates `material.dart` | `analysis_options.yaml` ignores it until the app moves to `package:material_ui` |
