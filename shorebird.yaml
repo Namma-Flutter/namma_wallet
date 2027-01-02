@@ -1,0 +1,9 @@
+# Used by the Shorebird updater. Nothing here is secret, so keep it in Git.
+# https://docs.shorebird.dev
+app_id: 21805990-c4eb-463d-a4f9-c5f53f0638c1
+
+# The app checks for patches itself. See lib/src/common/services/app_update/.
+auto_update: false
+
+# Releases and patches must use the same Flutter version as pubspec.yaml.
+flutter_version: 3.50.4

@@ -2,6 +2,8 @@
 FLUTTER ?= fvm flutter
 # Dart command - use 'fvm dart' if using FVM, otherwise 'dart'
 DART ?= fvm dart
+# On Windows, use `make PYTHON=python ...`
+PYTHON ?= python3
 
 .PHONY: help clean get codegen check-codegen release-android release-ios release-apk release-appbundle release-ipa ios-test ios-beta ios-release-candidate ios-production ios-periphery android-release-candidate setup-hooks uninstall-hooks
 
@@ -22,6 +24,12 @@ help:
 	@echo "  ios-test           - Run tests via fastlane"
 	@echo "  ios-beta           - Build and deploy to TestFlight"
 	@echo "  ios-production     - Promote TestFlight build to App Store"
+	@echo ""
+	@echo "Shorebird targets (add DRY_RUN=1 to check without publishing):"
+	@echo "  shorebird-release  - Create a release that can get patches"
+	@echo "  shorebird-patch    - Send a fix to an existing release"
+	@echo "  shorebird-preview  - Open a release on a connected phone"
+	@echo "  shorebird-push     - Tell phones about a patch (PLATFORM=android|ios)"
 	@echo ""
 	@echo "Dev setup:"
 	@echo "  setup-hooks        - Install git pre-commit hook (dart format)"
@@ -90,6 +98,23 @@ deploy-release-candidate: ios-release-candidate android-release-candidate
 
 # Production: Promote both iOS and Android to production
 deploy-production: ios-production android-production
+
+# Shorebird: each command asks for the details and a yes before it starts
+.PHONY: shorebird-release shorebird-patch shorebird-preview shorebird-push
+DRY_RUN_FLAG = $(if $(filter 1,$(DRY_RUN)),--dry-run)
+
+shorebird-release:
+	@$(PYTHON) scripts/shorebird_workflow.py release $(DRY_RUN_FLAG)
+
+shorebird-patch:
+	@$(PYTHON) scripts/shorebird_workflow.py patch $(DRY_RUN_FLAG)
+
+shorebird-preview:
+	@$(PYTHON) scripts/shorebird_workflow.py preview
+
+# URGENT=1 also wakes sleeping Android phones
+shorebird-push:
+	@$(PYTHON) scripts/shorebird_patch_push.py $(PLATFORM) $(DRY_RUN_FLAG) $(if $(filter 1,$(URGENT)),--urgent)
 
 # Git hooks — install/remove the shared pre-commit script
 setup-hooks:
